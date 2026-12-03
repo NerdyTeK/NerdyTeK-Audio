@@ -1,5 +1,10 @@
 # What's new
 
+## 2026-12-03: NerdyTeK Audio 0.3.2
+
+- **American spelling on screen:** every label, tooltip and message now uses American spelling.
+- Nothing else changed. Your settings are kept.
+
 ## 2026-12-03: NerdyTeK Audio 0.3.1 (first public beta)
 
 - **A small bar on top of your game:** your main volume, your mic, and a tile for each app that is making sound. Drag a tile's color bar or scroll on it to change the volume. Click it to mute.

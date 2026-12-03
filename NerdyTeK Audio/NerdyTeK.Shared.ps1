@@ -7,7 +7,7 @@
 #                      Privacy: no passwords, no Windows user name, no PC name, no device serial numbers.
 #   Show-NerdyHelp     a "what is this?" list: every button and icon with one line on what it does.
 #
-# Both take -Look @{ bg; card; text; dim; accent } so they wear the app's own colours.
+# Both take -Look @{ bg; card; text; dim; accent } so they wear the app's own colors.
 
 $script:NerdySharedVersion = '1.0'
 
@@ -19,7 +19,7 @@ function Get-NerdyLook($look) {
     return $d
 }
 
-# a small dark window with a rounded edge in the app's colour; returns @{ win; body } (body is a StackPanel)
+# a small dark window with a rounded edge in the app's color; returns @{ win; body } (body is a StackPanel)
 function New-NerdyWindow([string]$title, $look, [double]$width = 620, [double]$height = 560) {
     $L = Get-NerdyLook $look
     $w = New-Object Windows.Window

@@ -13,7 +13,7 @@
 #   * It never talks to the internet.
 
 $ErrorActionPreference = 'Stop'
-$Version = '0.3.1'
+$Version = '0.3.2'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
@@ -495,7 +495,7 @@ $Themes = [ordered]@{
     blood    = @{ name = 'Blood Moon'; bg = '#0C0507'; card = '#220E13'; hover = '#6B1524'; accent = '#E0113C'; gold = '#FF8FA3'; text = '#FFECEF'; dim = '#C79AA3'; ink = '#FFFFFF' }
     ice      = @{ name = 'Ice';        bg = '#0A0F14'; card = '#18222E'; hover = '#2E5C80'; accent = '#9BE7FF'; gold = '#FFFFFF'; text = '#F0FAFF'; dim = '#A9BECC' }
     royal    = @{ name = 'Royal';      bg = '#0B0914'; card = '#1B1733'; hover = '#3B2F8A'; accent = '#7C5CFF'; gold = '#FFD700'; text = '#F1EEFF'; dim = '#ABA4CC'; ink = '#FFFFFF' }
-    # a look that moves: Rainbow slowly flows through every colour
+    # a look that moves: Rainbow slowly flows through every color
     rainbow  = @{ name = 'Rainbow (flows)';        flow = $true;   bg = '#0B0B0E'; card = '#1D1D24'; hover = '#3A3A4A'; accent = '#FF4D4D'; gold = '#FFFFFF'; text = '#F5F5F7'; dim = '#A8A8B5' }
     # the glass looks from 0.4 / 0.5
     glass    = @{ glass = $true; name = 'Glass';    bg = '#16171C'; card = '#23252D'; hover = '#33384A'; accent = '#0A84FF'; gold = '#64D2FF'; text = '#F5F5F7'; dim = '#A1A1AA'; ink = '#FFFFFF' }
@@ -519,7 +519,7 @@ $Xaml = @'
     <WindowChrome CaptionHeight="50" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
   </WindowChrome.WindowChrome>
   <Window.Resources>
-    <!-- colours: Apply-Theme replaces all of these when the window opens -->
+    <!-- colors: Apply-Theme replaces all of these when the window opens -->
     <SolidColorBrush x:Key="Bg" Color="#16171C"/>
     <SolidColorBrush x:Key="Card" Color="#CC23252D"/>
     <SolidColorBrush x:Key="Card2" Color="#14FFFFFF"/>
@@ -580,7 +580,7 @@ $Xaml = @'
       </Setter>
     </Style>
 
-    <!-- every button: a soft rounded pill. Hovering lightens it (its own colour, e.g. red for muted, stays). -->
+    <!-- every button: a soft rounded pill. Hovering lightens it (its own color, e.g. red for muted, stays). -->
     <Style x:Key="Btn" TargetType="Button">
       <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="Background" Value="{DynamicResource Card2}"/>
@@ -693,7 +693,7 @@ $Xaml = @'
         <Border Height="6" CornerRadius="3" Background="{DynamicResource Accent}" VerticalAlignment="Center"/>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
-    <!-- the filled part of a big slider takes its own colour (the Slider's Foreground) -->
+    <!-- the filled part of a big slider takes its own color (the Slider's Foreground) -->
     <Style x:Key="FillV" TargetType="RepeatButton">
       <Setter Property="Focusable" Value="False"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton">
@@ -737,7 +737,7 @@ $Xaml = @'
         </Grid>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
-    <!-- a big slider: a thin track that fills in its colour from the bottom, with a round white knob -->
+    <!-- a big slider: a thin track that fills in its color from the bottom, with a round white knob -->
     <Style x:Key="VSlider" TargetType="Slider">
       <Setter Property="Minimum" Value="0"/>
       <Setter Property="Maximum" Value="100"/>
@@ -995,7 +995,7 @@ function Mix-Hex([string]$a, [string]$b, [double]$k) {
     $r = [int]($ca.R + ($cb.R - $ca.R) * $k); $g = [int]($ca.G + ($cb.G - $ca.G) * $k); $bl = [int]($ca.B + ($cb.B - $ca.B) * $k)
     return ('#{0:X2}{1:X2}{2:X2}' -f $r, $g, $bl)
 }
-# the look NerdyTeK Music is wearing right now: its look and, if you picked one there, your own colour
+# the look NerdyTeK Music is wearing right now: its look and, if you picked one there, your own color
 $MusicCfgPath = Join-Path $DataDir 'music.json'
 $script:MusicLook = $null; $script:MusicSig = ''; $script:MusicAt = [DateTime]::MinValue
 function Read-MusicLook {
@@ -1028,7 +1028,7 @@ function Sync-MusicLook {
     $script:MusicLook = $n; $script:MusicSig = $sig
     Apply-Theme; Paint-All
 }
-# a soft patch of colour that fades to nothing (the glow behind the window)
+# a soft patch of color that fades to nothing (the glow behind the window)
 function Glow-Brush([string]$hex, [double]$cx, [double]$cy, [int]$alpha) {
     $c = [Windows.Media.ColorConverter]::ConvertFromString($hex)
     $b = New-Object Windows.Media.RadialGradientBrush
@@ -1052,7 +1052,7 @@ function Apply-Theme {
         $Win.Resources['Line'] = Brush ('#24' + $tx)
         $Win.Resources['Stroke'] = Brush ('#1A' + $tx)
     } else {
-        # the Music player's looks: solid dark cards, solid buttons that light up in the look's hover colour
+        # the Music player's looks: solid dark cards, solid buttons that light up in the look's hover color
         $Win.Resources['Card'] = Brush (Mix-Hex $t.bg $t.card 0.55)
         $Win.Resources['Card2'] = Brush $t.card
         $Win.Resources['Hover'] = Brush $t.hover
@@ -1062,7 +1062,7 @@ function Apply-Theme {
     $Win.Resources['Solid'] = Brush (Mix-Hex $t.card $t.text 0.07)
     $Win.Resources['Panel'] = Brush $t.bg       # solid: nothing behind the window shows through the panels
     $script:AccNow = [Windows.Media.ColorConverter]::ConvertFromString($t.accent)
-    # made with Brush, like every other colour here. A brush from New-Object arrives in the look's
+    # made with Brush, like every other color here. A brush from New-Object arrives in the look's
     # table still inside PowerShell's wrapper, and the window then refuses it ("not a valid value").
     $script:AccBrush = Brush $t.accent
     $Win.Resources['Accent'] = Brush $t.accent
@@ -1081,7 +1081,7 @@ function Apply-Theme {
     Paint-Mini
 }
 
-# --- colours ---------------------------------------------------------------------------------------------
+# --- colors ---------------------------------------------------------------------------------------------
 $script:AccNow = $null; $script:AccBrush = $null; $script:Hue = 0.0; $script:FlowSkip = $false
 function Hsv-Hex([double]$h, [double]$s, [double]$v) {
     $c = $v * $s; $x = $c * (1 - [Math]::Abs((($h / 60) % 2) - 1)); $m = $v - $c
@@ -1098,7 +1098,7 @@ function Paint-Edge {
     $script:EdgeIs = $want
     $Win.Resources['Edge'] = Brush $want
 }
-# the Rainbow look: glide slowly through every colour (screen only)
+# the Rainbow look: glide slowly through every color (screen only)
 function Flow-Tick {
     $t = Theme-Of
     if (-not $t.flow -or -not $script:AccNow) { return }
@@ -1440,7 +1440,7 @@ function Open-Report {
 $HelpItems = @(
     @{ head = 'The small bar' },
     @{ icon = 0xE700; name = 'Grip'; text = 'Drag here (or any empty spot) to move the bar. Double-click the bar to open the big window.' },
-    @{ icon = 0xE767; name = 'Volume tile'; text = 'Your main volume: the speakers or headphones Windows is using. Drag the colour bar or scroll the mouse wheel on the tile to change it. Click the tile to mute or unmute.' },
+    @{ icon = 0xE767; name = 'Volume tile'; text = 'Your main volume: the speakers or headphones Windows is using. Drag the color bar or scroll the mouse wheel on the tile to change it. Click the tile to mute or unmute.' },
     @{ icon = 0xE720; name = 'Mic tile'; text = 'Your microphone. Same as the Volume tile. The name turns red while it is muted.' },
     @{ name = 'App tiles'; text = 'One for each app that has a volume: a game, a browser, a voice chat, a music player. They work the same way. Settings sets how many there are.' },
     @{ icon = 0xE718; name = 'Your own tiles'; text = 'Press the pin at the end of any line on the Mixer or Devices page to put it on the bar. Up to five, in the order you pin them. Then the bar shows only yours.' },
@@ -1573,7 +1573,7 @@ function Build-Settings {
     $tw = New-Wrap
     foreach ($k in $Themes.Keys) {
         $t = $Themes[$k]
-        $b = New-Btn $t.name "Use the $($t.name) colours."; $b.Tag = $k; $b.Margin = Th 0 0 8 8; $b.MinWidth = 96
+        $b = New-Btn $t.name "Use the $($t.name) colors."; $b.Tag = $k; $b.Margin = Th 0 0 8 8; $b.MinWidth = 96
         $b.Background = Brush $t.card; $b.Foreground = Brush $t.accent
         $b.Add_Click({ param($s, $e) $Cfg.theme = [string]$s.Tag; $script:MusicLook = $null; Save-Cfg; Apply-Theme; Paint-All; Paint-LookPicker })
         Add $tw $b | Out-Null; $script:LookBtns[$k] = $b
@@ -1718,7 +1718,7 @@ function Make-Tray {
 }
 
 # --- the small bar: your main volume, your mic and your apps, on top of the game ----------------------------
-# Like the NerdyTeK Music bar: it never takes the keyboard from the game. Drag a colour bar or scroll on a
+# Like the NerdyTeK Music bar: it never takes the keyboard from the game. Drag a color bar or scroll on a
 # tile to change it, click a tile (or its little speaker) to mute it, More opens the full window.
 $TileMax = 8                 # main volume + mic + up to six apps
 $TileColours = @('#5B9BFF', '#30D158', '#FF9F0A', '#B37DFF', '#FF6FB5', '#3FD6E0', '#FFD12E', '#FF6A1A')
@@ -1731,7 +1731,7 @@ function Tile-Keys {
     return @(@('out', 'mic') + @(@($script:Slots) | ForEach-Object { "a|$_" }))
 }
 function Tile-Colour([string]$text) { $sum = 0; foreach ($ch in $text.ToCharArray()) { $sum += [int][char]$ch }; return $TileColours[$sum % $TileColours.Count] }
-# what a tile controls right now: @{ key; name; full; vol; muted; colour; playing; mic }, or $null when it is not
+# what a tile controls right now: @{ key; name; full; vol; muted; color; playing; mic }, or $null when it is not
 # there at the moment (an app that is closed, a device that is unplugged)
 function Tile-For([string]$k) {
     $t = Theme-Of
@@ -1794,7 +1794,7 @@ function Mini-Wheel($sender, $e) {
     $pc = [Math]::Max(0, [Math]::Min(100, $t.vol + [Math]::Sign($e.Delta) * $(if ($fast) { 5 } else { 2 })))
     if ($pc -ne $t.vol) { Row-Set $t.key $pc }
 }
-# the colour bar on a tile is a slider: press on it and drag
+# the color bar on a tile is a slider: press on it and drag
 function Mini-Slide($sender, $e) {
     $i = [int]$sender.Tag
     $t = Tile-Of $i; if (-not $t -or $t.vol -lt 0) { return }
@@ -1944,7 +1944,7 @@ function Paint-Mini {
         $u.muteIcon.Foreground = Brush $(if ($f.muted) { '#FFFFFF' } else { $t.dim })
         $u.mute.Background = Brush $(if ($f.muted) { '#FF453A' } else { '#1E' + $t.text.TrimStart('#') })
         $u.mute.ToolTip = $(if ($f.muted) { "$($f.full) is muted. Click to unmute." } else { "Click to mute $($f.full)." })
-        $u.cell.ToolTip = "$($f.full): drag the colour bar or scroll to change its volume. A click on the tile mutes it."
+        $u.cell.ToolTip = "$($f.full): drag the color bar or scroll to change its volume. A click on the tile mutes it."
         $u.track.Background = Brush (Mix-Hex $t.card $t.text 0.16)
         $u.cell.Background = Brush ('#12' + $t.text.TrimStart('#'))
         try { $u.fill.Background = Brush $f.colour } catch { $u.fill.Background = Brush $t.accent }
