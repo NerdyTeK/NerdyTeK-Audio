@@ -46,7 +46,7 @@ THE SMALL BAR
     your list, and has Clear my tiles. A pinned app that is closed leaves its place until it is back.
 
   On any tile:
-    Drag the colour bar          sets the volume
+    Drag the color bar          sets the volume
     Scroll the mouse wheel       2% a notch, 5% when you spin it fast
     Click the tile               mute / unmute
     Small speaker or mic button  mute / unmute

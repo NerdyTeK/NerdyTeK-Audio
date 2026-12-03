@@ -2,7 +2,7 @@
 
 ## 2026-12-03: NerdyTeK Audio 0.3.1 (first public beta)
 
-- **A small bar on top of your game:** your main volume, your mic, and a tile for each app that is making sound. Drag a tile's colour bar or scroll on it to change the volume. Click it to mute.
+- **A small bar on top of your game:** your main volume, your mic, and a tile for each app that is making sound. Drag a tile's color bar or scroll on it to change the volume. Click it to mute.
 - **Your own tiles, up to five:** press the pin at the end of any line on the Mixer or Devices page (speakers, a headset, a microphone, any app) and the bar shows only what you picked.
 - **A big window one click away:** Mixer (speakers, mic and every app with live level bars), Devices (every speaker, headset and microphone with its own volume and mute), Settings.
 - **Safe by design:** it only changes a volume or a mute, and only when you move it. It never changes which device Windows uses. Settings > Put every volume back restores everything to how it was when the app opened.

@@ -19,7 +19,7 @@ It is the Windows volume mixer, made small and easy. It works with any speakers,
   - **Volume:** the speakers or headphones Windows is using.
   - **Mic:** your microphone. Its name turns red while it is muted.
   - **Apps:** a tile for each app that has a volume, such as a game, a browser, a voice chat or a music player.
-  - On any tile: **drag the colour bar** or **scroll the mouse wheel** to change the volume, **click** to mute.
+  - On any tile: **drag the color bar** or **scroll the mouse wheel** to change the volume, **click** to mute.
 - **Your own tiles, up to five.** Press the pin at the end of any line on the Mixer or Devices page and the bar shows only what you picked, in the order you picked it. It can be any device or any app.
 - **A big window, one click away:**
   - **Mixer:** your speakers, your mic and every app, each with a slider, a mute button and a bar that shows how loud it is right now.
@@ -69,7 +69,7 @@ Open **Settings > Report a problem**. It builds one block of text: the app versi
 
 If the app won't open at all, the log is at `%APPDATA%\NerdyTeK\audio.log`.
 
-## Licence
+## License
 
 © 2026 TeK (NerdyTeK). All rights reserved. Free to download, use and share as the original zip; not to be sold, or republished as someone else's, without permission. See [LICENSE.txt](LICENSE.txt).
 
