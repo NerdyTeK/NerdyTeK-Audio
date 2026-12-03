@@ -1,0 +1,9 @@
+NerdyTeK Audio
+Copyright (c) 2026 TeK (NerdyTeK). All rights reserved.
+
+You may download, install and use this app for free, and share the original, unchanged zip file.
+You may not sell it, or publish changed copies of it or of its code as your own, without written
+permission from the author.
+
+Windows is a trademark of Microsoft. NerdyTeK Audio is made by a Windows user and is not made,
+supported or endorsed by Microsoft.

@@ -1,0 +1,49 @@
+# Builds the zip and publishes a GitHub release.
+# Start it from the Actions tab: Release -> Run workflow (or by pushing a tag named release-...).
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["release-*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zip the app
+        run: |
+          mkdir -p dist
+          v=$(grep -m1 '^\$Version = ' "NerdyTeK Audio/NerdyTeK Audio.ps1" | tr -d '\r' | sed "s/.*= '\(.*\)'.*/\1/")
+          if [ -z "$v" ]; then echo "could not read the version"; exit 1; fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          zip -qr "dist/NerdyTeK-Audio-$v.zip" "NerdyTeK Audio"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then tag="$GITHUB_REF_NAME"; else tag="release-$VERSION"; fi
+          if gh release view "$tag" >/dev/null 2>&1; then tag="$tag-$(date -u +%Y%m%d-%H%M)"; fi
+          # what's new: the newest CHANGELOG.md entry
+          : > whatsnew.md
+          if [ -f CHANGELOG.md ]; then awk '/^## /{n++; if (n==2) exit; next} n==1' CHANGELOG.md > whatsnew.md; fi
+          [ -s whatsnew.md ] || echo "- Updates and fixes." > whatsnew.md
+          printf '%s\n' \
+            "NerdyTeK Audio $VERSION (beta): a small, clean volume mixer for Windows." \
+            "" \
+            "## What's new" > notes.md
+          cat whatsnew.md >> notes.md
+          printf '%s\n' \
+            "" \
+            "## Get it" \
+            "" \
+            "**Start it:** unzip anywhere and double-click **Start NerdyTeK Audio.cmd**. It changes nothing by itself: a volume only moves when you move it. This is a beta: it can have errors (Settings > Report a problem)." \
+            "" \
+            "Free to use and share. All rights reserved by TeK (NerdyTeK)." >> notes.md
+          gh release create "$tag" dist/*.zip --target "$GITHUB_SHA" --title "NerdyTeK Audio $VERSION (beta)" --notes-file notes.md
