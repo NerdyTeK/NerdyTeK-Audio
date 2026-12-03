@@ -6,6 +6,8 @@
 
 <p align="center"><a href="../../releases/latest"><b>Download the latest release</b></a> · made by TeK</p>
 
+<p align="center"><img src="docs/img/bar.png" width="88%" alt="The small bar: picked for you, or your own tiles"></p>
+
 > [!WARNING]
 > **This app is not finished.** It is a first public version and it can have errors. It has been tested on one PC running Windows 11. If something goes wrong, see [Found a problem?](#found-a-problem)
 
@@ -28,6 +30,10 @@ It is the Windows volume mixer, made small and easy. It works with any speakers,
 - **Looks:** the same ones as the other NerdyTeK apps, including one that follows [NerdyTeK Music](https://github.com/NerdyTeK/NerdyTeK-Music).
 - **Pairs with NerdyTeK Music:** run both and the small bar sits right under the Music bar and moves with it. Each app works fine alone.
 - **Help built in:** the **?** button shows what every button and icon does.
+
+<p align="center"><img src="docs/img/mixer.png" width="49%" alt="The Mixer page"> <img src="docs/img/devices.png" width="49%" alt="The Devices page"></p>
+
+<p align="center"><sub>Pictures are drawn with example devices and apps. Yours will show your own.</sub></p>
 
 > **Have a GoXLR?** [NerdyTeK GoXLR](https://github.com/NerdyTeK/NerdyTeK-GoXLR) is the same idea built for that mixer: faders, routing, mic, effects and lights.
 
