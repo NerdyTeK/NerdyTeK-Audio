@@ -2,6 +2,8 @@
 
 <h1 align="center">NerdyTeK Audio <sup>beta</sup></h1>
 
+<p align="center">▶ <a href="https://youtu.be/b1dP_FlbFqk"><b>Watch the 3-minute video of everything</b></a></p>
+
 <p align="center">A small, clean volume mixer for Windows.<br>Your main volume, your mic and every app in a little bar on top of your game, with everything else one click away.</p>
 
 <p align="center"><a href="../../releases/latest"><b>Download the latest release</b></a> · made by TeK</p>
