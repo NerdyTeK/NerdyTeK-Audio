@@ -13,7 +13,7 @@
 #   * It never talks to the internet.
 
 $ErrorActionPreference = 'Stop'
-$Version = '0.3.2'
+$Version = '0.3.3'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
@@ -466,14 +466,33 @@ $Cfg = [ordered]@{
     startSmall = $true; miniFade = $true; link = $true; winW = 0; winH = 0; winX = -1; winY = -1
     tray = $true; closeToTray = $false; startup = $false; reactMute = $true; onTop = $false
 }
+# Settings are written to a temp file first and then swapped in, so a crash or a full disk can never leave a
+# half-written audio.json (your pinned tiles live in it). The swap is tried again if another program is reading it.
+function Write-SafeFile([string]$path, [string]$text) {
+    $tmp = "$path.tmp"
+    [IO.File]::WriteAllText($tmp, $text, (New-Object Text.UTF8Encoding($true)))
+    for ($i = 0; $i -lt 10; $i++) {
+        try {
+            if ([IO.File]::Exists($path)) { [IO.File]::Replace($tmp, $path, [NullString]::Value) } else { [IO.File]::Move($tmp, $path) }
+            return
+        } catch { if ($i -eq 9) { throw }; Start-Sleep -Milliseconds 30 }
+    }
+}
+# A settings file that cannot be read is kept as audio.json.bad-<date> before anything else is saved, so your
+# settings are never lost to a damaged file: they can still be copied back by hand.
+function Keep-BadFile([string]$path) {
+    try { $bad = '{0}.bad-{1:yyyyMMdd-HHmmss}' -f $path, (Get-Date); Copy-Item -LiteralPath $path -Destination $bad; Log "kept the unreadable settings file as $bad" }
+    catch { Log "could not keep the unreadable settings file: $_" }
+}
 if (Test-Path $CfgPath) {
     try {
         $j = Get-Content -Path $CfgPath -Raw | ConvertFrom-Json
+        if ($null -eq $j -or $j -isnot [System.Management.Automation.PSCustomObject]) { throw 'the file is empty or not settings' }
         foreach ($p in $j.PSObject.Properties) { if ($Cfg.Contains($p.Name)) { $Cfg[$p.Name] = $p.Value } }
-    } catch { Log "settings unreadable, using defaults: $_" }
+    } catch { Log "settings unreadable, using defaults: $_"; Keep-BadFile $CfgPath }
 }
 $Cfg.tiles = @(@($Cfg.tiles) | Where-Object { $_ } | ForEach-Object { [string]$_ } | Select-Object -First 5)
-function Save-Cfg { try { ($Cfg | ConvertTo-Json -Depth 6) | Set-Content -Path $CfgPath -Encoding UTF8 } catch { Log "settings not saved: $_" } }
+function Save-Cfg { try { Write-SafeFile $CfgPath ($Cfg | ConvertTo-Json -Depth 6) } catch { Log "settings not saved: $_" } }
 
 # --- looks: the same ones as NerdyTeK Music and NerdyTeK GoXLR ---------------------------------------------
 $Themes = [ordered]@{
@@ -1245,12 +1264,26 @@ function Put-Back {
     if (-not $snap) { Say 'Nothing was remembered when the app opened, so there is nothing to put back.'; return }
     $ok = [Windows.MessageBox]::Show("Put every volume and mute back to how it was when NerdyTeK Audio opened ($($snap.when.ToString('HH:mm')))?`n`nApps that were not open then are left as they are.", 'NerdyTeK Audio', 'YesNo', 'Question')
     if ($ok -ne 'Yes') { return }
-    $n = 0
-    foreach ($d in $snap.devs) { if ([NtAuSound.Sound]::SetDevVolume($d.id, $d.v)) { $n++ }; $null = [NtAuSound.Sound]::SetDevMute($d.id, $d.m) }
-    foreach ($a in $snap.apps) { if ([NtAuSound.Sound]::SetVolume($a.dev, $a.pid, $a.v) -ge 1) { $n++ }; $null = [NtAuSound.Sound]::SetMute($a.dev, $a.pid, $a.m) }
-    Log "put back: $n of $($snap.devs.Count + $snap.apps.Count)"
+    # only what is different now is written: a volume or mute that never changed is left alone (not even rewritten)
     Sync-Sound $true
-    Say "Put back $n volumes to how they were at $($snap.when.ToString('HH:mm'))."
+    $devNow = @{}; foreach ($d in (@($script:S.outs) + @($script:S.ins))) { $devNow[[string]$d.Id] = $d }
+    $appNow = @{}; foreach ($a in $script:S.raw) { $appNow["$([string]$a.DeviceId)|$([int]$a.Pid)"] = $a }
+    $n = 0; $changed = 0
+    foreach ($d in $snap.devs) {
+        $c = $devNow[$d.id]; if (-not $c) { continue }      # unplugged since: left as it is
+        if ([int]$c.Volume -ne $d.v) { $changed++; if ([NtAuSound.Sound]::SetDevVolume($d.id, $d.v)) { $n++ } }
+        if ([bool]$c.Muted -ne $d.m) { $changed++; if ([NtAuSound.Sound]::SetDevMute($d.id, $d.m)) { $n++ } }
+    }
+    foreach ($a in $snap.apps) {
+        $c = $appNow["$($a.dev)|$($a.pid)"]; if (-not $c) { continue }      # closed since: nothing to put back
+        if ([int]$c.Volume -ne $a.v) { $changed++; if ([NtAuSound.Sound]::SetVolume($a.dev, $a.pid, $a.v) -ge 1) { $n++ } }
+        if ([bool]$c.Muted -ne $a.m) { $changed++; if ([NtAuSound.Sound]::SetMute($a.dev, $a.pid, $a.m) -ge 1) { $n++ } }
+    }
+    Log "put back: $n of $changed changes (of $($snap.devs.Count + $snap.apps.Count) remembered)"
+    Sync-Sound $true
+    if ($changed -eq 0) { Say "Nothing had changed since $($snap.when.ToString('HH:mm')), so nothing was touched." }
+    elseif ($n -eq $changed) { Say "Put back $n changes to how they were at $($snap.when.ToString('HH:mm'))." }
+    else { Say "Put back $n of $changed changes to how they were at $($snap.when.ToString('HH:mm')). Windows did not take the rest." }
 }
 
 # a thin level bar: @{ track; fill; max; now }
@@ -1440,7 +1473,7 @@ function Open-Report {
 $HelpItems = @(
     @{ head = 'The small bar' },
     @{ icon = 0xE700; name = 'Grip'; text = 'Drag here (or any empty spot) to move the bar. Double-click the bar to open the big window.' },
-    @{ icon = 0xE767; name = 'Volume tile'; text = 'Your main volume: the speakers or headphones Windows is using. Drag the color bar or scroll the mouse wheel on the tile to change it. Click the tile to mute or unmute.' },
+    @{ icon = 0xE767; name = 'Volume tile'; text = 'Your main volume: the speakers or headphones Windows is using. Drag the color bar to change it (the mouse wheel does nothing here, so a stray scroll never changes it). Click the tile to mute or unmute.' },
     @{ icon = 0xE720; name = 'Mic tile'; text = 'Your microphone. Same as the Volume tile. The name turns red while it is muted.' },
     @{ name = 'App tiles'; text = 'One for each app that has a volume: a game, a browser, a voice chat, a music player. They work the same way. Settings sets how many there are.' },
     @{ icon = 0xE718; name = 'Your own tiles'; text = 'Press the pin at the end of any line on the Mixer or Devices page to put it on the bar. Up to five, in the order you pin them. Then the bar shows only yours.' },
@@ -1787,6 +1820,9 @@ function Toggle-Pin([string]$k) {
 function Mini-Wheel($sender, $e) {
     $e.Handled = $true
     $t = Tile-Of ([int]$sender.Tag); if (-not $t -or $t.vol -lt 0) { return }
+    # (0.3.3, TeK: no wheel on the Main volume and Mic tiles) the bar sits over the game, so a stray scroll must never
+    # change a whole device's volume. Device tiles (main volume, mic, any pinned device) ignore the wheel; app tiles keep it.
+    if ([string]$t.key -like 'd|*') { return }
     # 2% a notch, 5% when the wheel is spun fast
     $now = Get-Date
     $fast = (($now - $script:WheelAt).TotalMilliseconds -lt 70)
@@ -1848,7 +1884,7 @@ function Make-Mini {
         # a taller see-through strip around the thin bar, so it is easy to grab
         $grab = New-Object Windows.Controls.Border; $grab.Background = [Windows.Media.Brushes]::Transparent; $grab.Height = 18; $grab.Margin = Th 0 1 0 0
         $grab.Child = $track; $grab.Tag = $i; $grab.Cursor = [Windows.Input.Cursors]::SizeWE
-        $grab.ToolTip = 'Drag to set the volume. (Scrolling works too.)'
+        $grab.ToolTip = 'Drag to set the volume. (On an app tile, scrolling works too.)'
         $grab.Add_MouseLeftButtonDown({ param($s, $e) $null = $s.CaptureMouse(); Mini-Slide $s $e; $e.Handled = $true })
         $grab.Add_MouseMove({ param($s, $e) if ($s.IsMouseCaptured) { Mini-Slide $s $e } })
         $grab.Add_MouseLeftButtonUp({ param($s, $e) if ($s.IsMouseCaptured) { $s.ReleaseMouseCapture() }; $e.Handled = $true })
@@ -1944,7 +1980,7 @@ function Paint-Mini {
         $u.muteIcon.Foreground = Brush $(if ($f.muted) { '#FFFFFF' } else { $t.dim })
         $u.mute.Background = Brush $(if ($f.muted) { '#FF453A' } else { '#1E' + $t.text.TrimStart('#') })
         $u.mute.ToolTip = $(if ($f.muted) { "$($f.full) is muted. Click to unmute." } else { "Click to mute $($f.full)." })
-        $u.cell.ToolTip = "$($f.full): drag the color bar or scroll to change its volume. A click on the tile mutes it."
+        $u.cell.ToolTip = $(if ([string]$f.key -like 'd|*') { "$($f.full): drag the color bar to change its volume. A click on the tile mutes it." } else { "$($f.full): drag the color bar or scroll to change its volume. A click on the tile mutes it." })
         $u.track.Background = Brush (Mix-Hex $t.card $t.text 0.16)
         $u.cell.Background = Brush ('#12' + $t.text.TrimStart('#'))
         try { $u.fill.Background = Brush $f.colour } catch { $u.fill.Background = Brush $t.accent }

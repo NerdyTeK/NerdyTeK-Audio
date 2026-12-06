@@ -1,5 +1,12 @@
 # What's new
 
+## 2026-12-06: NerdyTeK Audio 0.3.3
+
+- **No more stray volume changes:** the mouse wheel no longer changes your Main volume, Mic or other device tiles on the small bar (a scroll over your game could change your sound). App tiles still use the wheel.
+- **"Put every volume back" only changes what's different now,** instead of rewriting every device and app.
+- **Your settings can't be lost to a crash:** settings are saved to a temp file first and then swapped in. A damaged file is kept as a copy instead of being overwritten.
+- Your settings are kept.
+
 ## 2026-12-03: NerdyTeK Audio 0.3.2
 
 - **American spelling on screen:** every label, tooltip and message now uses American spelling.
