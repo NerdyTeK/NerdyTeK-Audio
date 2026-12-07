@@ -13,7 +13,7 @@
 #   * It never talks to the internet.
 
 $ErrorActionPreference = 'Stop'
-$Version = '0.3.3'
+$Version = '0.3.4'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
@@ -44,6 +44,11 @@ using System;
 using System.Runtime.InteropServices;
 
 public static class NtAuWin {
+    // (perf) hand back to Windows the memory this app is holding but not using. Windows does the same by itself
+    // when a game needs memory; this just does it before anyone has to ask.
+    [DllImport("psapi.dll")] static extern bool EmptyWorkingSet(IntPtr h);
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+    public static void Trim() { try { EmptyWorkingSet(GetCurrentProcess()); } catch { } }
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
     [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
@@ -295,7 +300,8 @@ namespace NtAuSound {
                     x.DeviceId = id; x.Device = NameOf(dev); x.Pid = (int)pid; x.Playing = state == 1;
                     if (pid == 0) x.Name = "System sounds";
                     else {
-                        // looked up once per program, then remembered (asking Windows for a program's name is slow)
+                        // looked up once per program, then remembered: asking Windows for a program's name reads the whole
+                        // process list, and doing it for every entry every 2 s froze the window for a moment each time
                         string[] nm;
                         if (!names.TryGetValue((int)pid, out nm)) {
                             nm = new string[] { "", "Program " + pid };
@@ -2033,6 +2039,28 @@ $Win.Add_Closing({ param($s, $e)
     if ($Cfg.closeToTray -and $Cfg.tray) { $e.Cancel = $true; $Win.Hide(); Say 'Still running by the clock.' }
 })
 
+# (perf) the big window comes up above the small bars while you use it, so a bar can never sit over its X or
+# its buttons. When you click away it goes back to how Settings has it (on top or not).
+$Win.Add_Activated({ try { $Win.Topmost = $true } catch { } })
+$Win.Add_Deactivated({ try { $Win.Topmost = [bool]$Cfg.onTop } catch { } })
+
+# (perf) the app needs about 70-100 MB to run, but .NET keeps every bit of memory it has ever touched until it is
+# asked to tidy up, so it used to sit at 280-400 MB. 20 s after it starts, and then every 2 minutes when it has
+# grown past 150 MB again: tidy up and hand back what is not in use. Never while a mouse button is down.
+$script:MemAt = (Get-Date).AddSeconds(20); $script:MemFirst = $true
+function Free-Memory {
+    if ((Get-Date) -lt $script:MemAt) { return }
+    $script:MemAt = (Get-Date).AddMinutes(2)
+    if ([Windows.Input.Mouse]::LeftButton -eq 'Pressed') { $script:MemAt = (Get-Date).AddSeconds(10); return }
+    try {
+        if (-not $script:MemFirst -and [Diagnostics.Process]::GetCurrentProcess().WorkingSet64 -lt 150MB) { return }
+        $script:MemFirst = $false
+        [Runtime.GCSettings]::LargeObjectHeapCompactionMode = 'CompactOnce'
+        [GC]::Collect()
+        [NtAuWin]::Trim()
+    } catch { }
+}
+
 # --- timer -------------------------------------------------------------------------------------------------
 $Tick = New-Object Windows.Threading.DispatcherTimer
 $Tick.Interval = [TimeSpan]::FromMilliseconds(80)
@@ -2044,6 +2072,7 @@ $Tick.Add_Tick({
         try { Sync-Levels } catch { Log-Once "levels: $_" }
         try { Sync-Link } catch { }
         try { Keep-MiniOnTop } catch { }
+        Free-Memory
         if (((Get-Date) - $script:MusicAt).TotalSeconds -ge 3) { $script:MusicAt = Get-Date; try { Sync-MusicLook } catch { Log-Once "music look: $_" } }
     } catch { Log-Once "tick: $_" }
 })
