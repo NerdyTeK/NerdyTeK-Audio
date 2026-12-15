@@ -13,7 +13,7 @@
 #   * It never talks to the internet.
 
 $ErrorActionPreference = 'Stop'
-$Version = '0.3.4'
+$Version = '0.3.5'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
@@ -1937,7 +1937,11 @@ function Make-Mini {
     $o.Add_SourceInitialized({ param($s, $e) try { [NtAuWin]::NoActivate((New-Object Windows.Interop.WindowInteropHelper $s).Handle) } catch { } })
     $o.Add_ContentRendered({ param($s, $e)
         $wa = [Windows.SystemParameters]::WorkArea
-        if ([int]$Cfg.miniX -ge 0) { $s.Left = [int]$Cfg.miniX; $s.Top = [int]$Cfg.miniY }
+        # a screen to the left of or above the main one has negative places, so only -1,-1 means "never placed"
+        $vx = [Windows.SystemParameters]::VirtualScreenLeft; $vy = [Windows.SystemParameters]::VirtualScreenTop
+        $vr = $vx + [Windows.SystemParameters]::VirtualScreenWidth; $vb = $vy + [Windows.SystemParameters]::VirtualScreenHeight
+        $mx = [int]$Cfg.miniX; $my = [int]$Cfg.miniY
+        if (-not ($mx -eq -1 -and $my -eq -1) -and $mx -ge $vx - 40 -and $mx -lt $vr - 60 -and $my -ge $vy - 10 -and $my -lt $vb - 30) { $s.Left = $mx; $s.Top = $my }
         else { $s.Left = $wa.Left + ($wa.Width - $s.ActualWidth) / 2; $s.Top = $wa.Bottom - $s.ActualHeight - 12 }
     })
     # like the NerdyTeK Music bar: see-through until the mouse is on it

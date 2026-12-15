@@ -1,5 +1,10 @@
 # What's new
 
+## 2026-12-14: NerdyTeK Audio 0.3.5
+
+- **The small bar remembers your second screen:** a small bar left on a screen to the left of (or above) your main one used to jump back to the main screen every time the app started. It now stays where you put it.
+- Your settings are kept.
+
 ## 2026-12-06: NerdyTeK Audio 0.3.3
 
 - **No more stray volume changes:** the mouse wheel no longer changes your Main volume, Mic or other device tiles on the small bar (a scroll over your game could change your sound). App tiles still use the wheel.
