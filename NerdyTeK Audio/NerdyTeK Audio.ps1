@@ -13,7 +13,7 @@
 #   * It never talks to the internet.
 
 $ErrorActionPreference = 'Stop'
-$Version = '0.3.5'
+$Version = '0.3.6'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
@@ -199,11 +199,12 @@ namespace NtAuSound {
     public class Dev {
         public string Id = ""; public string Name = "";
         public bool IsDefault; public bool IsComm;
-        public int Volume = -1; public bool Muted;
+        public int Volume = -1; public bool Muted; public bool MuteKnown;
     }
     public class App {
         public string DeviceId = ""; public string Device = ""; public string Name = ""; public string Exe = "";
-        public int Pid; public int Volume; public bool Muted; public bool Playing;
+        public int Pid; public int Volume = -1; public bool Muted; public bool Playing;
+        public string InstanceId = ""; public float Scalar = -1f; public bool MuteKnown;
     }
 
     public static class Sound {
@@ -251,7 +252,7 @@ namespace NtAuSound {
                     if (dev.Activate(ref iid, 23, IntPtr.Zero, out o) == 0 && o != null) {
                         IAudioEndpointVolume ev = (IAudioEndpointVolume)o;
                         float lv; if (ev.GetMasterVolumeLevelScalar(out lv) == 0) x.Volume = (int)Math.Round(lv * 100);
-                        int m; if (ev.GetMute(out m) == 0) x.Muted = m != 0;
+                        int m; if (ev.GetMute(out m) == 0) { x.Muted = m != 0; x.MuteKnown = true; }
                     }
                     list.Add(x);
                 }
@@ -284,7 +285,15 @@ namespace NtAuSound {
             }
         }
 
-        // every program that has a volume in Windows right now, one line per program per playback device
+        static string SessionId(IAudioSessionControl2 ctl) {
+            IntPtr p = IntPtr.Zero;
+            try {
+                if (ctl.GetSessionInstanceIdentifier(out p) != 0 || p == IntPtr.Zero) return "";
+                return Marshal.PtrToStringUni(p) ?? "";
+            } catch { return ""; }
+            finally { if (p != IntPtr.Zero) Marshal.FreeCoTaskMem(p); }
+        }
+        // Keep individual sessions for restore. Read-Sound still groups them for the UI.
         public static List<App> Apps() {
             List<App> list = new List<App>();
             Dictionary<int, bool> seen = new Dictionary<int, bool>();
@@ -295,8 +304,8 @@ namespace NtAuSound {
                     ISimpleAudioVolume vol = ctl as ISimpleAudioVolume;
                     if (vol == null) return;
                     string id = IdOf(dev);
-                    foreach (App a in list) { if (a.Pid == (int)pid && a.DeviceId == id) { if (state == 1) a.Playing = true; return; } }
                     App x = new App();
+                    x.InstanceId = SessionId(ctl);
                     x.DeviceId = id; x.Device = NameOf(dev); x.Pid = (int)pid; x.Playing = state == 1;
                     if (pid == 0) x.Name = "System sounds";
                     else {
@@ -316,8 +325,8 @@ namespace NtAuSound {
                         seen[(int)pid] = true;
                         x.Exe = nm[0]; x.Name = nm[1];
                     }
-                    float lv; if (vol.GetMasterVolume(out lv) == 0) x.Volume = (int)Math.Round(lv * 100);
-                    int m; if (vol.GetMute(out m) == 0) x.Muted = m != 0;
+                    float lv; if (vol.GetMasterVolume(out lv) == 0) { x.Scalar = lv; x.Volume = (int)Math.Round(lv * 100); }
+                    int m; if (vol.GetMute(out m) == 0) { x.Muted = m != 0; x.MuteKnown = true; }
                     list.Add(x);
                 });
                 // forget programs that have gone, so a new program that gets an old number is looked up again
@@ -361,27 +370,19 @@ namespace NtAuSound {
             return lv;
         }
 
-        // one program's volume on one device, 0 to 100. Returns how many entries were set.
-        public static int SetVolume(string deviceId, int pid, int percent) {
-            int done = 0;
-            float level = Math.Max(0f, Math.Min(1f, percent / 100f));
-            try {
-                Walk(delegate(IMMDevice dev, IAudioSessionControl2 ctl, uint p) {
-                    if ((int)p != pid || IdOf(dev) != deviceId) return;
-                    ISimpleAudioVolume vol = ctl as ISimpleAudioVolume;
-                    if (vol != null && vol.SetMasterVolume(level, ref ctx) == 0) done++;
-                });
-                Error = "";
-            } catch (Exception ex) { Error = ex.Message; }
-            return done;
-        }
-        public static int SetMute(string deviceId, int pid, bool mute) {
+        // Restore only the original instance. Never fall back to matching a process number.
+        public static int RestoreSession(string deviceId, string instance, float scalar, int mute) {
+            if (String.IsNullOrEmpty(instance) || String.IsNullOrEmpty(deviceId)) return 0;
             int done = 0;
             try {
                 Walk(delegate(IMMDevice dev, IAudioSessionControl2 ctl, uint p) {
-                    if ((int)p != pid || IdOf(dev) != deviceId) return;
+                    int state;
+                    if (IdOf(dev) != deviceId || SessionId(ctl) != instance ||
+                        ctl.GetState(out state) != 0 || state == 2) return;
                     ISimpleAudioVolume vol = ctl as ISimpleAudioVolume;
-                    if (vol != null && vol.SetMute(mute ? 1 : 0, ref ctx) == 0) done++;
+                    if (vol == null) return;
+                    if (scalar >= 0f && scalar <= 1f && vol.SetMasterVolume(scalar, ref ctx) == 0) done++;
+                    if ((mute == 0 || mute == 1) && vol.SetMute(mute, ref ctx) == 0) done++;
                 });
                 Error = "";
             } catch (Exception ex) { Error = ex.Message; }
@@ -1179,7 +1180,8 @@ function Read-Sound {
         if (-not $groups.Contains($k)) { $groups[$k] = @{ key = $k; name = (App-Name $a); pids = @(); levels = @(); Volume = 0; Muted = $true; playing = $false } }
         $g = $groups[$k]
         if ($g.pids -notcontains [int]$a.Pid) { $g.pids += [int]$a.Pid }
-        $g.levels += "a|$([int]$a.Pid)|$([string]$a.DeviceId)"
+        $meterKey = "a|$([int]$a.Pid)|$([string]$a.DeviceId)"
+        if ($g.levels -notcontains $meterKey) { $g.levels += $meterKey }
         if ([int]$a.Volume -gt [int]$g.Volume) { $g.Volume = [int]$a.Volume }
         if (-not $a.Muted) { $g.Muted = $false }
         if ($a.Playing) { $g.playing = $true }
@@ -1233,6 +1235,8 @@ function Row-Target([string]$key) {
 }
 function Row-Name([string]$key, $o) { if ($key.StartsWith('d|')) { return (Short-Device ([string]$o.Name)) } else { return [string]$o.name } }
 function After-Change {
+    # Force one readback repaint even if Windows has already reverted to the old signature.
+    $script:S.vals = $null
     $script:ReadAt = (Get-Date).AddMilliseconds(500)
     Paint-Values; Paint-Mini; Paint-Edge; Paint-Header
 }
@@ -1254,15 +1258,45 @@ function Row-Mute([string]$key) {
     if ($ok) { $o.Muted = $want; Say "$(Row-Name $key $o) $(if ($want) { 'muted' } else { 'unmuted' })." } else { Say "Windows did not take that for $(Row-Name $key $o)."; Log-Once "set mute failed ($key): $([NtAuSound.Sound]::Error)" }
     After-Change
 }
-function Toggle-Mic { if ($script:S.mic) { Row-Mute "d|$([string]$script:S.mic.Id)" } else { Say 'Windows has no default microphone right now.' } }
-function Toggle-Speakers { if ($script:S.out) { Row-Mute "d|$([string]$script:S.out.Id)" } else { Say 'Windows has no default speakers right now.' } }
+function Toggle-Default([string]$slot, [string]$label) {
+    # Periodic reads pause when only the tray is visible. Never toggle a stale endpoint.
+    if (-not $script:SoundOk) { Say 'Windows sound is unavailable.'; return }
+    try {
+        Sync-Sound $true
+        $device = $script:S[$slot]
+        if (-not $device -or -not $device.Id -or -not $device.MuteKnown) {
+            Say "Could not read the default $label. Nothing changed."
+            return
+        }
+        $id = [string]$device.Id
+        $want = -not [bool]$device.Muted
+        $accepted = [NtAuSound.Sound]::SetDevMute($id, $want)
+        Sync-Sound $true
+        $now = $script:S[$slot]
+        if (-not $accepted -or -not $now -or $now.Id -cne $id -or -not $now.MuteKnown -or $now.Muted -ne $want) {
+            Say "Could not confirm the default $label mute. Check Windows sound."
+            return
+        }
+        Say "$label $(if ($want) { 'muted' } else { 'unmuted' })."
+    } catch { Say "Could not confirm the default $label mute. Check Windows sound." }
+}
+function Toggle-Mic { Toggle-Default 'mic' 'microphone' }
+function Toggle-Speakers { Toggle-Default 'out' 'speakers' }
 
 # --- "put everything back": how every volume was the moment this app opened ---------------------------------
 $script:Opening = $null
 function Take-Snapshot {
     $snap = @{ devs = @(); apps = @(); when = (Get-Date) }
-    foreach ($d in (@($script:S.outs) + @($script:S.ins))) { if ([int]$d.Volume -ge 0) { $snap.devs += @{ id = [string]$d.Id; v = [int]$d.Volume; m = [bool]$d.Muted } } }
-    foreach ($a in $script:S.raw) { $snap.apps += @{ dev = [string]$a.DeviceId; pid = [int]$a.Pid; v = [int]$a.Volume; m = [bool]$a.Muted } }
+    foreach ($d in (@($script:S.outs) + @($script:S.ins))) {
+        if ($d.Id -and ($d.Volume -ge 0 -or $d.MuteKnown)) {
+            $snap.devs += @{ id = [string]$d.Id; v = [int]$d.Volume; m = [bool]$d.Muted; known = $d.MuteKnown }
+        }
+    }
+    foreach ($a in $script:S.raw) {
+        if ($a.InstanceId -and $a.DeviceId -and ($a.Scalar -ge 0 -or $a.MuteKnown)) {
+            $snap.apps += @{ dev = [string]$a.DeviceId; instance = [string]$a.InstanceId; v = [single]$a.Scalar; m = [bool]$a.Muted; known = $a.MuteKnown }
+        }
+    }
     return $snap
 }
 function Put-Back {
@@ -1270,20 +1304,28 @@ function Put-Back {
     if (-not $snap) { Say 'Nothing was remembered when the app opened, so there is nothing to put back.'; return }
     $ok = [Windows.MessageBox]::Show("Put every volume and mute back to how it was when NerdyTeK Audio opened ($($snap.when.ToString('HH:mm')))?`n`nApps that were not open then are left as they are.", 'NerdyTeK Audio', 'YesNo', 'Question')
     if ($ok -ne 'Yes') { return }
+    Restore-Opening $snap
+}
+function Restore-Opening($snap) {
     # only what is different now is written: a volume or mute that never changed is left alone (not even rewritten)
     Sync-Sound $true
     $devNow = @{}; foreach ($d in (@($script:S.outs) + @($script:S.ins))) { $devNow[[string]$d.Id] = $d }
-    $appNow = @{}; foreach ($a in $script:S.raw) { $appNow["$([string]$a.DeviceId)|$([int]$a.Pid)"] = $a }
+    $appNow = [System.Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    foreach ($a in $script:S.raw) { if ($a.InstanceId) { $appNow[[string]$a.InstanceId] = $a } }
     $n = 0; $changed = 0
     foreach ($d in $snap.devs) {
         $c = $devNow[$d.id]; if (-not $c) { continue }      # unplugged since: left as it is
-        if ([int]$c.Volume -ne $d.v) { $changed++; if ([NtAuSound.Sound]::SetDevVolume($d.id, $d.v)) { $n++ } }
-        if ([bool]$c.Muted -ne $d.m) { $changed++; if ([NtAuSound.Sound]::SetDevMute($d.id, $d.m)) { $n++ } }
+        if ($d.v -ge 0 -and $c.Volume -ge 0 -and [int]$c.Volume -ne $d.v) { $changed++; if ([NtAuSound.Sound]::SetDevVolume($d.id, $d.v)) { $n++ } }
+        if ($d.known -and $c.MuteKnown -and [bool]$c.Muted -ne $d.m) { $changed++; if ([NtAuSound.Sound]::SetDevMute($d.id, $d.m)) { $n++ } }
     }
     foreach ($a in $snap.apps) {
-        $c = $appNow["$($a.dev)|$($a.pid)"]; if (-not $c) { continue }      # closed since: nothing to put back
-        if ([int]$c.Volume -ne $a.v) { $changed++; if ([NtAuSound.Sound]::SetVolume($a.dev, $a.pid, $a.v) -ge 1) { $n++ } }
-        if ([bool]$c.Muted -ne $a.m) { $changed++; if ([NtAuSound.Sound]::SetMute($a.dev, $a.pid, $a.m) -ge 1) { $n++ } }
+        if (-not $appNow.ContainsKey($a.instance)) { continue }
+        $c = $appNow[$a.instance]
+        if ($c.DeviceId -cne $a.dev) { continue }
+        $level = [single]-1; $mute = -1
+        if ($a.v -ge 0 -and $c.Scalar -ge 0 -and $c.Scalar -ne $a.v) { $level = $a.v; $changed++ }
+        if ($a.known -and $c.MuteKnown -and [bool]$c.Muted -ne $a.m) { $mute = [int]$a.m; $changed++ }
+        if ($level -ge 0 -or $mute -ge 0) { $n += [NtAuSound.Sound]::RestoreSession($a.dev, $a.instance, $level, $mute) }
     }
     Log "put back: $n of $changed changes (of $($snap.devs.Count + $snap.apps.Count) remembered)"
     Sync-Sound $true

@@ -1,5 +1,12 @@
 # What's new
 
+## 2026-12-21: NerdyTeK Audio 0.3.6
+
+- The tray's mic and speaker mute now reads the current device first, checks that Windows really made the change, and tells you if it couldn't.
+- The window updates right after a change, even when Windows puts the value back.
+- "Put every volume back" now puts each of an app's sounds back on its own, instead of setting them all the same.
+- Your settings are kept.
+
 ## 2026-12-14: NerdyTeK Audio 0.3.5
 
 - **The small bar remembers your second screen:** a small bar left on a screen to the left of (or above) your main one used to jump back to the main screen every time the app started. It now stays where you put it.
