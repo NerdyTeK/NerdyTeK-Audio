@@ -1,5 +1,10 @@
 # What's new
 
+## 2026-12-22: NerdyTeK Audio 0.3.7
+
+- **A new icon of its own,** on the taskbar and by the clock.
+- Your settings are kept.
+
 ## 2026-12-21: NerdyTeK Audio 0.3.6
 
 - The tray's mic and speaker mute now reads the current device first, checks that Windows really made the change, and tells you if it couldn't.

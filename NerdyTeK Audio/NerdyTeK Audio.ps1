@@ -13,7 +13,7 @@
 #   * It never talks to the internet.
 
 $ErrorActionPreference = 'Stop'
-$Version = '0.3.6'
+$Version = '0.3.7'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
@@ -944,7 +944,8 @@ $el.ModePill.Visibility = 'Collapsed'
 $IcoPath = Join-Path $Here 'Media\tek.ico'
 try {
     $png = Join-Path $Here 'Media\tek_icon.png'
-    if (Test-Path $png) { $bmp = New-Object Windows.Media.Imaging.BitmapImage (New-Object Uri $png); $Win.Icon = $bmp; $el.Logo.Source = $bmp }
+    if (Test-Path $png) { $bmp = New-Object Windows.Media.Imaging.BitmapImage (New-Object Uri $png); $el.Logo.Source = $bmp }
+    if (Test-Path -LiteralPath $IcoPath) { $Win.Icon = [Windows.Media.Imaging.BitmapFrame]::Create((New-Object Uri $IcoPath)) }   # its own icon; the logo in the window stays TeK's
 } catch { Log "icon: $_" }
 
 # --- little builders ------------------------------------------------------------------------------------
