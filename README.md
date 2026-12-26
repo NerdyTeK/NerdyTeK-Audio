@@ -3,7 +3,7 @@
 <h1 align="center">NerdyTeK Audio <sup>beta</sup></h1>
 
 <p align="center">▶ <a href="https://youtu.be/2jPUFPE1hp8"><b>Watch the full guide to all three audio apps (5 min)</b></a></p>
-<p align="center"><a href="https://youtu.be/2jPUFPE1hp8?t=113">Jump to NerdyTeK Audio</a> · <a href="https://youtu.be/GKbp9LlBJrc">33-second film</a> · <a href="https://youtube.com/shorts/WygQFlbVdt0">Short</a></p>
+<p align="center"><a href="https://youtu.be/2jPUFPE1hp8?t=113">Jump to NerdyTeK Audio</a> · <a href="https://youtube.com/shorts/WygQFlbVdt0">Short</a></p>
 
 <p align="center">A small, clean volume mixer for Windows.<br>Your main volume, your mic and every app in a little bar on top of your game, with everything else one click away.</p>
 
